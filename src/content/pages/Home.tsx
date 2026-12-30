@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { MobileControls } from '../../components/MobileControls';
 import { NavOverlay } from '../../components/NavOverlay';
 import { ReducedMotionFallback } from '../../components/ReducedMotionFallback';
@@ -23,12 +23,26 @@ function getLocalStorage() {
   }
 }
 
-export function Home() {
+class RoomBoundary extends Component<PropsWithChildren> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <ReducedMotionFallback reason="scene_loading" /> : this.props.children;
+  }
+}
+
+function Room() {
   const [activeId, setActiveId] = useState<NavNode['id'] | null>(null);
   const [catCoat, setCatCoat] = useState<CatCoat>(() =>
     readCatCoat(typeof window === 'undefined' ? null : getLocalStorage()),
   );
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [phase, setPhase] = useState<'waiting' | 'dots' | 'links' | 'revealing' | 'ready'>('waiting');
+  const ready = phase === 'ready';
+  const onFrame = useCallback(() => {
+    setPhase(current => current === 'ready' ? current : 'revealing');
+  }, []);
   const mobileInput = useRef(createMovementInput());
 
   const toggleCatCoat = useCallback(() => {
@@ -39,6 +53,53 @@ export function Home() {
     });
   }, []);
 
+  useEffect(() => {
+    if (phase === 'waiting' || phase === 'dots') {
+      const timer = window.setTimeout(() => setPhase(phase === 'waiting' ? 'dots' : 'links'),
+        phase === 'waiting' ? 600 : 9400);
+      return () => window.clearTimeout(timer);
+    }
+    if (phase === 'revealing') {
+      // Also release controls if the browser suppresses animation events.
+      const timer = window.setTimeout(() => setPhase('ready'), 900);
+      return () => window.clearTimeout(timer);
+    }
+  }, [phase]);
+
+  return (
+    <>
+      <Suspense fallback={null}>
+        <DiscoveryScene
+          activeId={activeId}
+          catCoat={catCoat}
+          mobileInput={mobileInput}
+          nodes={navNodes}
+          onCatCoatToggle={toggleCatCoat}
+          onSelect={setActiveId}
+          onFrame={onFrame}
+          ready={ready}
+        />
+      </Suspense>
+      {!ready && (
+        <div className="room-loader" data-phase={phase}
+          onAnimationEnd={event => {
+            if (event.animationName === 'room-reveal') setPhase('ready');
+          }}>
+          <div role="status">
+            {phase === 'dots' && <span className="room-status">Loading room</span>}
+            <span className="room-dots" aria-hidden="true"><i /><i /><i /></span>
+          </div>
+          {phase === 'links' && <ReducedMotionFallback reason="scene_loading" />}
+        </div>
+      )}
+      {ready && <MobileControls inputRef={mobileInput} />}
+      {ready && <NavOverlay activeId={activeId} nodes={navNodes} />}
+    </>
+  );
+}
+
+export function Home() {
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const updatePreference = () => setReducedMotion(media.matches);
@@ -54,19 +115,8 @@ export function Home() {
       {reducedMotion ? (
         <ReducedMotionFallback reason="reduced_motion" />
       ) : (
-        <Suspense fallback={<ReducedMotionFallback reason="scene_loading" />}>
-          <DiscoveryScene
-            activeId={activeId}
-            catCoat={catCoat}
-            mobileInput={mobileInput}
-            nodes={navNodes}
-            onCatCoatToggle={toggleCatCoat}
-            onSelect={setActiveId}
-          />
-          <MobileControls inputRef={mobileInput} />
-        </Suspense>
+        <RoomBoundary><Room /></RoomBoundary>
       )}
-      <NavOverlay activeId={activeId} nodes={navNodes} />
     </main>
   );
 }

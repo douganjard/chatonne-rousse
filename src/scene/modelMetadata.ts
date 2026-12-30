@@ -45,6 +45,7 @@ export const roomLayoutMetadata = {
     { id: 'about', objectLabel: 'Framed portrait', position: [1.82, 0.84, -2.62] as Vec3, collisionHalfSize: [0.14, 0.1] as Vec2 },
     { id: 'chess', objectLabel: 'Chess board', position: [-1.55, 0.08, 2.05] as Vec3, collisionHalfSize: [0.3, 0.3] as Vec2 },
     { id: 'goodreads', objectLabel: 'Lower bookshelf collection', position: [3.4, 0.445, 0.4] as Vec3, collisionHalfSize: [0.12, 0.38] as Vec2 },
+    { id: 'radial', objectLabel: 'Graphing calculator', position: [-1.99, 0.055, 0.38] as Vec3, collisionHalfSize: [0.17, 0.29] as Vec2 },
     { id: 'synth', objectLabel: 'MIDI keyboard', position: [1.55, 0.07, 1.55] as Vec3, collisionHalfSize: [0.32, 0.12] as Vec2 },
     { id: 'spotify', objectLabel: 'Standing speaker', position: [-2.72, 0, -2.78] as Vec3, collisionHalfSize: [0.34, 0.25] as Vec2 },
   ],

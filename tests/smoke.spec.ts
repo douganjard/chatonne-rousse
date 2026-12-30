@@ -330,6 +330,55 @@ test.describe('route smoke checks', () => {
   }
 });
 
+test('fast room skips dots and waits for reveal before enabling movement', async ({ page }) => {
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  await page.route('**/DiscoveryScene.tsx*', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `export function DiscoveryScene({ onFrame, ready }) {
+        if (!ready) queueMicrotask(onFrame);
+        return ready ? 'Room interactive' : 'Frame painted';
+      }`,
+  }));
+  const loaded = page.waitForResponse('**/DiscoveryScene.tsx*');
+  await page.goto('/');
+  await (await loaded).finished();
+  await page.clock.runFor(450);
+  await expect(page.locator('.room-loader')).toHaveAttribute('data-phase', 'revealing');
+  await expect(page.locator('.room-dots')).toHaveCSS('opacity', '0');
+  await page.clock.runFor(1000);
+  await expect(page.getByText('Room interactive')).toBeVisible();
+});
+
+test('slow room delays dots and offers links after ten seconds', async ({ page }) => {
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  await page.route('**/DiscoveryScene.tsx*', route => route.fulfill({
+    contentType: 'application/javascript', body: 'export function DiscoveryScene() { return null }',
+  }));
+  await page.goto('/');
+  const loader = page.locator('.room-loader');
+  await expect(loader).toHaveAttribute('data-phase', 'waiting');
+  await page.clock.runFor(599);
+  await expect(loader).toHaveAttribute('data-phase', 'waiting');
+  await page.clock.runFor(1);
+  await expect(page.getByRole('status')).toHaveText('Loading room');
+  await expect(page.getByLabel('Site destinations')).toHaveCount(0);
+  await expect(page.getByLabel('Cat movement controls')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  await expect(page.getByRole('navigation')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.clock.fastForward(9400);
+  await expect(page.getByLabel('Site destinations').getByText('Library')).toBeVisible();
+});
+
+test('failed room import immediately exposes destinations', async ({ page }) => {
+  await page.route('**/DiscoveryScene.tsx*', route => route.abort());
+  await page.goto('/');
+  await expect(page.getByLabel('Site destinations')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('.room-loader')).toHaveCount(0);
+});
+
 test('home scene paints a nonblank canvas and loads the cat model', async ({ page }) => {
   const modelResponses: string[] = [];
 
@@ -344,7 +393,7 @@ test('home scene paints a nonblank canvas and loads the cat model', async ({ pag
 
   await expect(canvas).toBeVisible();
   await expect.poll(() => modelResponses.length).toBeGreaterThan(0);
-  await page.waitForTimeout(500);
+  await expect(page.locator('.room-loader')).toHaveCount(0, { timeout: 35000 });
 
   expect(hasVisualVariation(await canvas.screenshot())).toBe(true);
 });
@@ -379,6 +428,9 @@ test('reduced-motion users get the destination fallback', async ({ page }) => {
   await expect(chessLink).toBeVisible();
   await expect(chessLink).toHaveAttribute('href', 'http://chess.com/play/douganjard');
   await expect(chessLink).toHaveAttribute('target', '_blank');
+  const calculator = fallback.getByRole('link', { exact: true, name: 'Radial Sandbox' });
+  await expect(calculator).toHaveAttribute('href', 'https://radialsandbox.douganjard.com/');
+  await expect(calculator).toHaveAttribute('target', '_blank');
   const goodreadsLink = fallback.getByRole('link', { exact: true, name: 'Library' });
   await expect(goodreadsLink).toHaveAttribute('href', 'http://goodreads.com/douganjard');
   await expect(goodreadsLink).toHaveAttribute('target', '_blank');
@@ -406,6 +458,9 @@ test('navigation menu opens, links correctly, and closes with Escape', async ({ 
   await expect(menuButton).toHaveAccessibleName('Close navigation menu');
   await expect(navigation).toBeVisible();
   await expect(navigation.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', '/about');
+  const radial = navigation.getByRole('link', { name: 'Radial Sandbox', exact: true });
+  await expect(radial).toHaveAttribute('href', 'https://radialsandbox.douganjard.com/');
+  await expect(radial).toHaveAttribute('target', '_blank');
   await expect(navigation.getByText('Library', { exact: true })).toHaveCount(0);
   await expect(navigation.getByText('Spotify', { exact: true })).toHaveCount(0);
 
@@ -423,48 +478,39 @@ test('touch controls stay hidden for fine-pointer desktop users', async ({ page 
   await expect(page.getByRole('button', { name: 'Follow cat with camera' })).toHaveCount(0);
 });
 
-test('touch controls provide correctly sized hold actions on mobile', async ({ page }, testInfo) => {
+test('joystick maps screen directions, limits speed and ignores drift', async () => {
+  const { joystickInput, headingError } = await import('../src/scene/movementInput');
+  expect(joystickInput(0.05, 0).strength).toBe(0);
+  expect(joystickInput(0, -0.51).strength).toBeCloseTo(0.5);
+  expect(joystickInput(4, 0).strength).toBe(1);
+  expect(joystickInput(1, 0).heading).toBeCloseTo(-Math.PI / 2);
+  expect(joystickInput(-1, -1).heading).toBeCloseTo(Math.PI / 4);
+  expect(Math.abs(joystickInput(0, 1).heading)).toBeCloseTo(Math.PI);
+  expect(headingError(-Math.PI + 0.1, Math.PI - 0.1)).toBeCloseTo(0.2);
+});
+
+test('mobile joystick captures a drag and recenters outside the pad', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile-chromium');
   await page.goto('/');
-
-  const controls = page.getByRole('group', { name: 'Cat movement controls' });
-  const turnLeft = controls.getByRole('button', { name: 'Turn left' });
-  const moveForward = controls.getByRole('button', { name: 'Move forward' });
-  const turnRight = controls.getByRole('button', { name: 'Turn right' });
-
-  await expect(controls).toBeVisible();
-  await expect(turnLeft).toBeVisible();
-  await expect(moveForward).toBeVisible();
-  await expect(turnRight).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Follow cat with camera' })).toHaveCount(0);
-
-  for (const button of [turnLeft, moveForward, turnRight]) {
-    const box = await button.boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(56);
-    expect(box?.height).toBeGreaterThanOrEqual(56);
-  }
-
-  const controlsBox = await controls.boundingBox();
-  const headerBox = await page.locator('.site-header').boundingBox();
-  const viewport = page.viewportSize();
-  expect(controlsBox).not.toBeNull();
-  expect(headerBox).not.toBeNull();
-  expect(viewport).not.toBeNull();
-  expect(controlsBox!.y).toBeGreaterThan(64);
-  expect(controlsBox!.y + controlsBox!.height).toBeLessThanOrEqual(viewport!.height);
-  expect(Math.abs(controlsBox!.x + controlsBox!.width / 2 - viewport!.width / 2)).toBeLessThanOrEqual(1);
-
-  await moveForward.dispatchEvent('pointerdown', { button: 0, pointerId: 1, pointerType: 'touch' });
-  await turnLeft.dispatchEvent('pointerdown', { button: 0, pointerId: 2, pointerType: 'touch' });
-  await expect(moveForward).toHaveClass(/is-active/);
-  await expect(turnLeft).toHaveClass(/is-active/);
-
-  await moveForward.dispatchEvent('pointerup', { button: 0, pointerId: 1, pointerType: 'touch' });
-  await expect(moveForward).not.toHaveClass(/is-active/);
-  await expect(turnLeft).toHaveClass(/is-active/);
-
-  await turnLeft.dispatchEvent('pointercancel', { button: 0, pointerId: 2, pointerType: 'touch' });
-  await expect(turnLeft).not.toHaveClass(/is-active/);
+  const pad = page.getByRole('group', { name: 'Cat movement controls' });
+  await expect(pad).toBeVisible({ timeout: 40000 });
+  const box = (await pad.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(page.viewportSize()!.height);
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y - 100);
+  await expect(pad).toHaveClass(/is-active/);
+  await expect(pad).toHaveAttribute('style', /translate\(-/);
+  const ring = await pad.evaluate(el => parseFloat(getComputedStyle(el, '::before').width));
+  const thumb = (await pad.locator('.stick-thumb').boundingBox())!;
+  const travel = Math.hypot(thumb.x + thumb.width / 2 - x, thumb.y + thumb.height / 2 - y);
+  expect(travel).toBeCloseTo(48, 0);
+  expect(travel + thumb.width / 2).toBeGreaterThan(ring / 2);
+  await page.mouse.up();
+  await expect(pad).not.toHaveClass(/is-active/);
+  await expect(pad).not.toHaveAttribute('style', /translate/);
 });
 
 test('reduced-motion fallback does not show cat movement controls', async ({ page }, testInfo) => {

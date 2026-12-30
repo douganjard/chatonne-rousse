@@ -13,7 +13,7 @@ import {
   FOLLOW_CAMERA_BACKWARD,
   FOLLOW_CAMERA_TARGET,
 } from './followCamera';
-import type { MovementInput } from './movementInput';
+import { headingError, type MovementInput } from './movementInput';
 import {
   createCatPostureState,
   getCatPostureRotation,
@@ -29,6 +29,8 @@ import {
 } from './materials';
 
 type DiscoverySceneProps = {
+  ready: boolean;
+  onFrame: () => void;
   activeId: NavNode['id'] | null;
   catCoat: CatCoat;
   mobileInput: MutableRefObject<MovementInput>;
@@ -131,6 +133,7 @@ const DESTINATION_SPARKLE_SETTINGS = {
   about: { center: [0, 0.04, 0.04], initialDelay: 1.2, plane: 'wall', radius: 0.12 },
   chess: { center: [0, 0.13, 0], initialDelay: 3.7, plane: 'floor', radius: 0.2 },
   goodreads: { center: [-0.2, 0.2, 0], initialDelay: 5.6, plane: 'side-wall', radius: 0.18 },
+  radial: { center: [0, 0.1, -0.14], initialDelay: 6.8, plane: 'floor', radius: 0.1 },
   synth: { center: [0, 0.14, 0], initialDelay: 4.8, plane: 'floor', radius: 0.18 },
   spotify: { center: [0.06, 1.08, 0.27], initialDelay: 2.8, plane: 'wall', radius: 0.24 },
 } satisfies Record<NavNode['id'], SparkleSettings>;
@@ -141,6 +144,8 @@ function applyDeadZone(value: number, radius: number) {
 }
 
 export function DiscoveryScene({
+  ready,
+  onFrame,
   activeId,
   catCoat,
   mobileInput,
@@ -156,7 +161,6 @@ export function DiscoveryScene({
         camera={{ position: [0, 4.9, 6.2], fov: 43 }}
         data-cat-coat={catCoat}
         dpr={[1, 1.75]}
-        onCreated={() => trackEvent('scene_loaded')}
         onError={() => trackEvent('webgl_failed')}
         shadows
       >
@@ -180,6 +184,8 @@ export function DiscoveryScene({
             <DestinationObject key={node.id} activeId={activeId} node={node} />
           ))}
           <CatController
+            ready={ready}
+            onFrame={onFrame}
             catCoat={catCoat}
             catPosition={catPosition}
             mobileInput={mobileInput}
@@ -892,6 +898,7 @@ function DestinationObject({ activeId, node }: DestinationObjectProps) {
         {node.id === 'about' && <FramedPortrait active={isActive} />}
         {node.id === 'chess' && <ChessBoard color={node.accent} active={isActive} />}
         {node.id === 'goodreads' && <GoodreadsShelfSection active={isActive} color={node.accent} />}
+        {node.id === 'radial' && <GraphingCalculator active={isActive} />}
         {node.id === 'synth' && <MidiKeyboard color={node.accent} active={isActive} />}
         {node.id === 'spotify' && <StandingSpeaker active={isActive} />}
         <InteractiveSparkle
@@ -1240,6 +1247,88 @@ function ChessBoard({ active, color }: { active: boolean; color: string }) {
   );
 }
 
+function GraphingCalculator({ active }: { active: boolean }) {
+  const face = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 448;
+    canvas.height = 960;
+    const ctx = canvas.getContext('2d')!;
+    function panel(x: number, y: number, w: number, h: number, fill: string, radius = 6) {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, radius);
+      ctx.fill();
+    }
+    function label(value: string, x: number, y: number, size: number, color = '#eeeeec') {
+      ctx.font = `bold ${size}px monospace`;
+      ctx.fillStyle = color;
+      ctx.fillText(value, x, y);
+    }
+    panel(0, 0, 448, 960, '#303032', 0);
+    label('CASIO', 30, 46, 30);
+    label('fx-9750GIII', 290, 42, 18);
+    panel(20, 70, 408, 252, '#171719', 14);
+    panel(32, 82, 384, 226, '#d4e2e3');
+    panel(40, 193, 368, 4, '#83a4a2', 0);
+    panel(222, 88, 4, 214, '#83a4a2', 0);
+    ctx.beginPath();
+    for (let step = 0; step <= 180; step++) {
+      const angle = step * Math.PI / 90;
+      const radius = 98 * Math.cos(2 * angle);
+      ctx.lineTo(224 + radius * Math.cos(angle), 195 + radius * Math.sin(angle));
+    }
+    ctx.strokeStyle = '#105567';
+    ctx.lineWidth = 12;
+    ctx.stroke();
+    const rows = [
+      ['F1','F2','F3','F4','F5','F6'],
+      ['SHIFT','OPTN','VARS','MENU'],
+      ['ALPHA','X²','^','EXIT'],
+      ['X,T','log','ln','sin','cos','tan'],
+      ['a/b','S-D','(',')',',','→'],
+      ['7','8','9','DEL','AC'],
+      ['4','5','6','×','÷'],
+      ['1','2','3','+','−'],
+      ['0','.','×10','(-)','EXE'],
+    ];
+    ctx.textAlign = 'center';
+    rows.forEach((keys, row) => {
+      const numeric = row >= 5;
+      const pitch = numeric ? 84 : 70;
+      const y = numeric ? 678 + (row - 5) * 70 : 365 + row * 61;
+      const h = numeric ? 48 : 36;
+      keys.forEach((key, col) => {
+        const x = 14 + pitch * col;
+        const lime = key === 'DEL' || key === 'AC';
+        panel(x + 2, y - 2, pitch - 4, h + 6, '#101011');
+        panel(x + 4, y, pitch - 8, h, lime ? '#abc33e' : numeric ? '#767678' : '#252527');
+        label(key, x + pitch / 2, y + h * 0.74, numeric ? key.length === 1 ? 40 : 26 : 19,
+          key === 'EXE' ? '#c6e452' : key === 'ALPHA' ? '#ea89ac' : '#fafafa');
+      });
+    });
+    panel(305, 410, 116, 116, '#101011', 22);
+    label('▲', 363, 438, 24);
+    label('◀   ▶', 363, 476, 29);
+    label('▼', 363, 512, 24);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }, []);
+  useEffect(() => () => face.dispose(), [face]);
+
+  return (
+    <group rotation={[0, -0.14, 0]}>
+      <RoundedBox args={[0.34, 0.066, 0.7]} radius={0.03} castShadow receiveShadow>
+        <meshStandardMaterial color="#303032" />
+      </RoundedBox>
+      <mesh position={[0, 0.034, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.29, 0.64]} />
+        <meshStandardMaterial map={face} emissiveMap={face} emissive="white" emissiveIntensity={active ? 0.6 : 0.24} />
+      </mesh>
+    </group>
+  );
+}
+
 function MidiKeyboard({ active, color }: { active: boolean; color: string }) {
   const whiteKeys = Array.from({ length: 7 }, (_, index) => -0.07 + index * 0.052);
   const blackKeyIndexes = [0, 1, 3, 4, 5];
@@ -1296,15 +1385,22 @@ function MidiKeyboard({ active, color }: { active: boolean; color: string }) {
 }
 
 function CatController({
+  ready,
+  onFrame,
   catCoat,
   catPosition,
   mobileInput,
   nodes,
   onCatCoatToggle,
   onSelect,
-}: Pick<DiscoverySceneProps, 'catCoat' | 'mobileInput' | 'nodes' | 'onCatCoatToggle' | 'onSelect'> & {
+}: Pick<DiscoverySceneProps, 'ready' | 'onFrame' | 'catCoat' | 'mobileInput' | 'nodes' | 'onCatCoatToggle' | 'onSelect'> & {
   catPosition: MutableRefObject<THREE.Vector3>;
 }) {
+  const firstFrame = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (firstFrame.current !== null) cancelAnimationFrame(firstFrame.current);
+    firstFrame.current = null;
+  }, []);
   const body = useRef<THREE.Group>(null);
   const keys = useRef<KeyState>({ forward: false, backward: false, left: false, right: false });
   const facing = useRef(0);
@@ -1352,12 +1448,21 @@ function CatController({
 
   useFrame((_, delta) => {
     if (!body.current) return;
+    if (!ready) {
+      // This callback runs inside the model Suspense boundary, before the renderer draws.
+      firstFrame.current ??= requestAnimationFrame(() => {
+        onFrame();
+        trackEvent('scene_loaded');
+      });
+      return;
+    }
 
     const translation = body.current.position;
-    const requestedTurn =
-      Number(keys.current.left || mobileInput.current.left) -
-      Number(keys.current.right || mobileInput.current.right);
-    const requestedMove = Number(keys.current.forward || mobileInput.current.forward);
+    const { heading, strength } = mobileInput.current;
+    const angle = strength ? headingError(heading, facing.current) : 0;
+    const requestedTurn = strength ? THREE.MathUtils.clamp(angle * 1.7, -1, 1)
+      : Number(keys.current.left) - Number(keys.current.right);
+    const requestedMove = strength ? strength * Math.max(0, Math.cos(angle)) : Number(keys.current.forward);
     const movementRequested = requestedMove !== 0 || requestedTurn !== 0;
     motion.current.posture ??= createCatPostureState();
     const frameDelta = clampCatFrameDelta(delta);
@@ -1370,7 +1475,8 @@ function CatController({
     const targetMove = moveInput;
 
     updateCatLocomotion(motion.current, targetMove, turnInput, frameDelta);
-    facing.current += motion.current.turn * turnSpeed * frameDelta;
+    const step = motion.current.turn * turnSpeed * frameDelta;
+    facing.current += strength && Math.abs(step) > Math.abs(angle) ? angle : step;
 
     const directionX = -Math.sin(facing.current);
     const directionZ = -Math.cos(facing.current);
