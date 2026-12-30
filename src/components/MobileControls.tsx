@@ -1,97 +1,65 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type PointerEvent } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
-import type { MovementInput } from '../scene/movementInput';
+import { useCallback, useEffect, useRef, type MutableRefObject, type PointerEvent } from 'react';
+import { ChevronUp } from 'lucide-react';
+import { joystickInput, type MovementInput } from '../scene/movementInput';
 
-type MobileControlsProps = {
-  inputRef: MutableRefObject<MovementInput>;
-};
+export function MobileControls({ inputRef }: { inputRef: MutableRefObject<MovementInput> }) {
+  const drag = useRef<{ id: number; x: number; y: number; radius: number } | null>(null);
+  const pad = useRef<HTMLDivElement>(null);
 
-type MovementAction = keyof MovementInput;
-
-const controls = [
-  { action: 'left', label: 'Turn left', Icon: ArrowLeft },
-  { action: 'forward', label: 'Move forward', Icon: ArrowUp },
-  { action: 'right', label: 'Turn right', Icon: ArrowRight },
-] satisfies Array<{ action: MovementAction; label: string; Icon: typeof ArrowLeft }>;
-
-export function MobileControls({ inputRef }: MobileControlsProps) {
-  const activePointers = useRef(new Map<number, MovementAction>());
-  const [activeActions, setActiveActions] = useState<Set<MovementAction>>(() => new Set());
-
-  const syncInput = useCallback(() => {
-    const nextActions = new Set(activePointers.current.values());
-
-    inputRef.current.forward = nextActions.has('forward');
-    inputRef.current.left = nextActions.has('left');
-    inputRef.current.right = nextActions.has('right');
-    setActiveActions(nextActions);
+  const reset = useCallback(() => {
+    drag.current = null;
+    inputRef.current.strength = 0;
+    pad.current?.classList.remove('is-active');
+    pad.current?.style.removeProperty('--stick');
   }, [inputRef]);
-
-  const resetInput = useCallback(() => {
-    activePointers.current.clear();
-    inputRef.current.forward = false;
-    inputRef.current.left = false;
-    inputRef.current.right = false;
-  }, [inputRef]);
-
-  const clearInput = useCallback(() => {
-    resetInput();
-    setActiveActions(new Set());
-  }, [resetInput]);
 
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') clearInput();
-    };
-
-    window.addEventListener('blur', clearInput);
-    window.addEventListener('pagehide', clearInput);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
+    window.addEventListener('blur', reset);
+    window.addEventListener('resize', reset);
+    window.addEventListener('pagehide', reset);
+    document.addEventListener('visibilitychange', reset);
     return () => {
-      window.removeEventListener('blur', clearInput);
-      window.removeEventListener('pagehide', clearInput);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      resetInput();
+      window.removeEventListener('blur', reset);
+      window.removeEventListener('resize', reset);
+      window.removeEventListener('pagehide', reset);
+      document.removeEventListener('visibilitychange', reset);
+      reset();
     };
-  }, [clearInput, resetInput]);
+  }, [reset]);
 
-  const press = (action: MovementAction, event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return;
+  function steer(event: PointerEvent<HTMLDivElement>) {
+    const origin = drag.current;
+    if (!origin || event.pointerId !== origin.id) return;
+    const x = event.clientX - origin.x;
+    const y = event.clientY - origin.y;
+    const scale = origin.radius / Math.max(origin.radius, Math.hypot(x, y));
+    inputRef.current = joystickInput(x / origin.radius, y / origin.radius);
+    event.currentTarget.style.setProperty('--stick', `translate(${x * scale}px, ${y * scale}px)`);
+  }
 
-    event.preventDefault();
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Synthetic pointer events used by browser tests do not own a native pointer.
-    }
-    activePointers.current.set(event.pointerId, action);
-    syncInput();
-  };
-
-  const release = (event: PointerEvent<HTMLButtonElement>) => {
-    activePointers.current.delete(event.pointerId);
-    syncInput();
-  };
+  function release(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerId === drag.current?.id) reset();
+  }
 
   return (
-    <div className="mobile-controls" role="group" aria-label="Cat movement controls">
-      {controls.map(({ action, label, Icon }) => (
-        <button
-          key={action}
-          type="button"
-          className={`mobile-control${activeActions.has(action) ? ' is-active' : ''}`}
-          aria-label={label}
-          data-action={action}
-          onContextMenu={(event) => event.preventDefault()}
-          onPointerCancel={release}
-          onPointerDown={(event) => press(action, event)}
-          onPointerUp={release}
-          onLostPointerCapture={release}
-        >
-          <Icon size={23} strokeWidth={2.2} aria-hidden="true" />
-        </button>
+    <div className="mobile-controls" role="group" aria-label="Cat movement controls" ref={pad}
+      onPointerDown={event => {
+        if (drag.current || event.button !== 0) return;
+        const el = event.currentTarget;
+        const box = el.getBoundingClientRect();
+        el.setPointerCapture(event.pointerId);
+        drag.current = { id: event.pointerId, x: box.left + box.width / 2,
+          y: box.top + box.height / 2, radius: box.width / 2 - 26 };
+        el.classList.add('is-active');
+        steer(event);
+      }}
+      onPointerMove={steer} onPointerUp={release} onPointerCancel={release}
+      onLostPointerCapture={release} onContextMenu={event => event.preventDefault()}>
+      {[0, 90, 180, 270].map(angle => (
+        <ChevronUp key={angle} size={17} aria-hidden="true"
+          style={{ transform: `rotate(${angle}deg) translateY(var(--rim))` }} />
       ))}
+      <span className="stick-thumb" />
     </div>
   );
 }

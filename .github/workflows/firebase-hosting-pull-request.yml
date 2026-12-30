@@ -4,9 +4,7 @@ on:
   pull_request:
 
 permissions:
-  checks: write
   contents: read
-  pull-requests: write
 
 concurrency:
   group: firebase-preview-${{ github.workflow }}-${{ github.ref }}
@@ -14,6 +12,7 @@ concurrency:
 
 jobs:
   preview:
+    name: Deploy Preview
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     env:
@@ -54,25 +53,25 @@ jobs:
         run: |
           node -e 'const fs = require("node:fs"); const config = JSON.parse(fs.readFileSync("firebase.json", "utf8")); const rewriteSource = "/api/spotify/now-playing"; config.hosting.rewrites = (config.hosting.rewrites || []).filter((rewrite) => rewrite.source !== rewriteSource); delete config.functions; fs.writeFileSync("firebase.hosting-fallback.json", JSON.stringify(config, null, 2) + "\n");'
 
-      - name: Deploy preview channel
-        id: deploy_preview_channel
-        # TODO: Remove continue-on-error after the Spotify function Hosting rewrite deploy permissions are stable.
-        continue-on-error: true
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
-          channelId: pr-${{ github.event.number }}
-          expires: 14d
-
-      - name: Authenticate to Google Cloud for fallback deploy
-        if: ${{ steps.deploy_preview_channel.outcome == 'failure' }}
+      - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
-      - name: Deploy preview channel without Spotify rewrite
-        if: ${{ steps.deploy_preview_channel.outcome == 'failure' }}
-        # TODO: Remove this fallback after the Spotify function Hosting rewrite deploy permissions are stable.
-        run: pnpm exec firebase hosting:channel:deploy "pr-${{ github.event.number }}" --expires 14d --project "$FIREBASE_PROJECT_ID" --non-interactive --config firebase.hosting-fallback.json
+      - name: Deploy preview channel
+        env:
+          CHANNEL: pr-${{ github.event.number }}
+        run: |
+          deploy() {
+            pnpm exec firebase hosting:channel:deploy "$CHANNEL" --expires 14d --project "$FIREBASE_PROJECT_ID" --non-interactive --json "$@"
+          }
+
+          if ! result=$(deploy); then
+            echo "$result"
+            echo "::warning::Primary preview failed. Retrying without the Spotify rewrite."
+            result=$(deploy --config firebase.hosting-fallback.json) || { echo "$result"; exit 1; }
+            echo 'Preview deployed without Spotify playback.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "$result"
+          url=$(jq -er '.result | to_entries[0].value.url' <<< "$result")
+          echo "[Open preview]($url)" >> "$GITHUB_STEP_SUMMARY"

@@ -30,6 +30,7 @@ Structured values are also mirrored in `src/scene/modelMetadata.ts`. `DiscoveryS
 | `about` | Framed portrait | `[1.82, 0.84, -2.62]` | `[0.14, 0.1]` |
 | `chess` | Chess board | `[-1.55, 0.08, 2.05]` | `[0.3, 0.3]` |
 | `goodreads` | Lower bookshelf collection | `[3.4, 0.445, 0.4]` | `[0.12, 0.38]` |
+| `radial` | Graphing calculator | `[-1.99, 0.055, 0.38]` | `[0.17, 0.29]` |
 | `synth` | MIDI keyboard | `[1.55, 0.07, 1.55]` | `[0.32, 0.12]` |
 | `spotify` | Standing speaker | `[-2.72, 0, -2.78]` | `[0.34, 0.25]` |
 
