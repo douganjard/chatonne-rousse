@@ -52,8 +52,12 @@ Use this checklist before accepting changes to the interactive room scene. It is
 - [ ] Goodreads occupies the lower bay immediately right of the shelf centerline, links to Doug's Goodreads profile, and does not appear in the hamburger menu.
 - [ ] Each destination object can be reached by walking the cat within popup range without crossing blocked furniture.
 - [ ] The popup appears only when the cat is close to the intended destination object and clears when the cat walks away.
+- [ ] Previews avoid the cat, header, and joystick in portrait and landscape; constrained previews scroll with the close button remaining reachable.
+- [ ] The close button and Escape dismiss the preview until the cat leaves that object's proximity; another approach can open it again.
+- [ ] Opening a preview does not steal focus or stop movement; closing a focused preview returns focus to the scene.
 - [ ] The popup content matches the active destination object, destination label, tagline, accent, and link target.
-- [ ] The "Open" link remains clickable with pointer input and does not block movement keys when no popup is active.
+- [ ] The preview card opens the destination with a horizontal right-arrow cue; the separate close button only dismisses it. Link and close targets are at least 44px tall.
+- [ ] When a full preview cannot fit clear of the cat and joystick, a compact card keeps the destination title, right arrow, and close control visible.
 - [ ] Destination active states remain visually noticeable without causing large scale jumps or overlapping nearby objects.
 
 ## Controls And Accessibility

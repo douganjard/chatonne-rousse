@@ -115,9 +115,14 @@ Synth Conductor: MIDI keyboard
 For each object, verify:
 
 - The popup changes to the matching destination.
+- The popup leaves the cat, header, and joystick unobstructed, including in short landscape viewports.
+- Close the popup using its close button and Escape. It stays dismissed while nearby and returns after leaving and approaching again. Keyboard focus returns to the scene when closing a focused popup.
 - The popup link routes to the matching page.
+- The preview card opens each destination with a horizontal right arrow, including external links and Spotify; the separate close button dismisses without navigating. No extra footer section appears.
 - The cat remains within the room and does not pass through major furniture.
 - The scene continues animating after route navigation back to `/`.
+
+Run `pnpm exec playwright test tests/nav-popup.spec.ts --workers=1` for destination placement, dismissal, focus return, touch target sizing, and link checks on desktop and mobile. The test uses the actual scene and saves About/Spotify preview screenshots.
 
 ## Browser Checks
 

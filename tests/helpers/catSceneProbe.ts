@@ -43,6 +43,15 @@ export function advance(seconds: number) {
   }
 }
 
+export function moveTo(x: number, z: number) {
+  let object = bone('Object_43');
+  while (object.parent && !(object.scale.x > 0.001 && object.scale.x < 0.003)) object = object.parent;
+  if (!object.parent) throw new Error('Cat controller group is missing');
+  object.parent.position.x = x;
+  object.parent.position.z = z;
+  advance(0.2);
+}
+
 export function sample() {
   state.scene.updateMatrixWorld(true);
   const mesh = bone('Object_43');
@@ -50,6 +59,20 @@ export function sample() {
   mesh.skeleton.update();
   mesh.computeBoundingBox();
   const bounds = mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
+  const screenBounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  for (const x of [bounds.min.x, bounds.max.x]) {
+    for (const y of [bounds.min.y, bounds.max.y]) {
+      for (const z of [bounds.min.z, bounds.max.z]) {
+        const point = new THREE.Vector3(x, y, z).project(state.camera);
+        const screenX = (point.x + 1) * state.size.width / 2;
+        const screenY = (1 - point.y) * state.size.height / 2;
+        screenBounds.left = Math.min(screenBounds.left, screenX);
+        screenBounds.right = Math.max(screenBounds.right, screenX);
+        screenBounds.top = Math.min(screenBounds.top, screenY);
+        screenBounds.bottom = Math.max(screenBounds.bottom, screenY);
+      }
+    }
+  }
   const left = bone('footBL_06').getWorldQuaternion(new THREE.Quaternion());
   const right = bone('footBR_029').getWorldQuaternion(new THREE.Quaternion());
   const segments = legChains.flatMap(chain => {
@@ -58,6 +81,7 @@ export function sample() {
   });
   render.call(state.gl, state.scene, state.camera);
   return {
+    screenBounds,
     floorHeight: bounds.min.y,
     height: bounds.max.y - bounds.min.y,
     pawAngle: THREE.MathUtils.radToDeg(left.angleTo(right)),

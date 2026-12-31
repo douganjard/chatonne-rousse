@@ -14,6 +14,7 @@ import {
   FOLLOW_CAMERA_TARGET,
 } from './followCamera';
 import { headingError, type MovementInput } from './movementInput';
+import type { ScreenRect } from './popupPlacement';
 import {
   createCatPostureState,
   getCatPostureRotation,
@@ -33,6 +34,7 @@ type DiscoverySceneProps = {
   onFrame: () => void;
   activeId: NavNode['id'] | null;
   catCoat: CatCoat;
+  catScreenBounds: MutableRefObject<ScreenRect | null>;
   mobileInput: MutableRefObject<MovementInput>;
   nodes: NavNode[];
   onCatCoatToggle: () => void;
@@ -148,6 +150,7 @@ export function DiscoveryScene({
   onFrame,
   activeId,
   catCoat,
+  catScreenBounds,
   mobileInput,
   nodes,
   onCatCoatToggle,
@@ -158,6 +161,7 @@ export function DiscoveryScene({
   return (
     <div className="scene-wrap" aria-label="Interactive room navigation">
       <Canvas
+        onCreated={({ gl }) => { gl.domElement.tabIndex = -1; }}
         camera={{ position: [0, 4.9, 6.2], fov: 43 }}
         data-cat-coat={catCoat}
         dpr={[1, 1.75]}
@@ -177,7 +181,7 @@ export function DiscoveryScene({
           />
           <pointLight color="#ffae66" intensity={2.2} distance={5.7} position={[-3.15, 2.05, -0.15]} />
           <pointLight color="#ffca8a" intensity={1.4} distance={3.8} position={[3.05, 1.72, -3.0]} />
-          <CameraRig catPosition={catPosition} />
+          <CameraRig catPosition={catPosition} catScreenBounds={catScreenBounds} />
           <Room />
           <Furniture />
           {nodes.map((node) => (
@@ -206,13 +210,19 @@ function StaticGroup({
   return <group position={position}>{children}</group>;
 }
 
-function CameraRig({ catPosition }: { catPosition: MutableRefObject<THREE.Vector3> }) {
+function CameraRig({ catPosition, catScreenBounds }: {
+  catPosition: MutableRefObject<THREE.Vector3>;
+  catScreenBounds: MutableRefObject<ScreenRect | null>;
+}) {
   const { size } = useThree();
   const initialized = useRef(false);
   const lastAspect = useRef(0);
   const framing = useRef(calculateFollowCameraFraming(1));
   const currentTarget = useRef(FOLLOW_CAMERA_TARGET.clone());
   const desiredTarget = useRef(FOLLOW_CAMERA_TARGET.clone());
+  const projected = useMemo(() => new THREE.Vector3(), []);
+  const envelope = useMemo(() => [-0.65, 0.65].flatMap(x => [0, 1].flatMap(y =>
+    [-0.65, 0.65].map(z => [x, y, z] as const))), []);
 
   useFrame(({ camera }, delta) => {
     const aspect = size.width / Math.max(size.height, 1);
@@ -248,6 +258,26 @@ function CameraRig({ catPosition }: { catPosition: MutableRefObject<THREE.Vector
       .copy(currentTarget.current)
       .addScaledVector(FOLLOW_CAMERA_BACKWARD, framing.current.distance);
     camera.lookAt(currentTarget.current);
+    camera.updateMatrixWorld();
+    // Cover the animated body and tail without measuring skinned vertices.
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const [x, y, z] of envelope) {
+      projected.set(catPosition.current.x + x, y, catPosition.current.z + z).project(camera);
+      const screenX = (projected.x + 1) * size.width / 2;
+      const screenY = (1 - projected.y) * size.height / 2;
+      left = Math.min(left, screenX);
+      top = Math.min(top, screenY);
+      right = Math.max(right, screenX);
+      bottom = Math.max(bottom, screenY);
+    }
+    catScreenBounds.current ??= { left, top, right, bottom };
+    catScreenBounds.current.left = left;
+    catScreenBounds.current.top = top;
+    catScreenBounds.current.right = right;
+    catScreenBounds.current.bottom = bottom;
   });
 
   return null;
