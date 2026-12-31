@@ -31,10 +31,13 @@ function expectStanding(pose: Awaited<ReturnType<typeof sample>>) {
 }
 
 test('cat plants matching rear paws after movement and after sitting', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
+  // Wait for model loading and the reveal before pausing the scene's frame loop.
+  await expect(page.locator('.room-loader')).toHaveCount(0, { timeout: 45_000 });
   await expect.poll(() => page.evaluate(async url => {
     const probe: typeof CatSceneProbe = await import(/* @vite-ignore */ url);
     return probe.ready();
