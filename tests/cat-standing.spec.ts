@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type * as CatSceneProbe from './helpers/catSceneProbe';
+import { CAT_IDLE_BEFORE_SITTING_SECONDS, CAT_SIT_DOWN_SECONDS } from '../src/scene/catPosture';
 
 // Vite serves this test helper with the same Three/Fiber instances as the real app.
 const probeUrl = '/tests/helpers/catSceneProbe.ts';
@@ -56,11 +57,11 @@ test('cat plants matching rear paws after movement and after sitting', async ({ 
     await page.keyboard.down('ArrowUp');
     await advance(page, 0.5);
     await page.keyboard.up('ArrowUp');
-    await advance(page, 2);
+    await advance(page, 1.25);
     expectStanding(await sample(page));
     await page.screenshot({ path: testInfo.outputPath('cat-standing.png') });
 
-    await advance(page, 5);
+    await advance(page, CAT_IDLE_BEFORE_SITTING_SECONDS + CAT_SIT_DOWN_SECONDS + 0.1);
     const seated = await sample(page);
     expect(seated.rearPawPitch, 'Sitting should retain the existing paw endpoint').toBeCloseTo(-0.65047, 2);
     expect(seated.floorHeight).toBeGreaterThan(-0.005);
@@ -68,7 +69,7 @@ test('cat plants matching rear paws after movement and after sitting', async ({ 
     await page.keyboard.down('ArrowRight');
     await advance(page, 1);
     await page.keyboard.up('ArrowRight');
-    await advance(page, 2);
+    await advance(page, 1.25);
     expectStanding(await sample(page));
     expect(errors).toEqual([]);
   } finally {

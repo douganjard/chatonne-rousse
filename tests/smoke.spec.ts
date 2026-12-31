@@ -192,7 +192,8 @@ test('cat motion caps long frames to prevent position and rotation jumps', () =>
   expect(1.38 * state.move * frameDelta).toBeLessThan(0.021);
 });
 
-test('cat starts seated, rises on load, and sits after five seconds without movement', () => {
+test('cat starts seated, rises on load, and sits after two seconds without movement', () => {
+  expect(CAT_IDLE_BEFORE_SITTING_SECONDS).toBe(2);
   const posture = createCatPostureState();
 
   advancePosture(posture, CAT_INITIAL_SEATED_SECONDS - 0.02);

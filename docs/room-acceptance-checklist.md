@@ -63,7 +63,7 @@ Use this checklist before accepting changes to the interactive room scene. It is
 ## Controls And Accessibility
 
 - [ ] The cat starts seated, rises naturally after the initial scene load, and does not translate or turn until fully standing.
-- [ ] After 5 seconds without forward or turn input, the cat transitions into a seated pose.
+- [ ] After 2 seconds without forward or turn input, the cat transitions into a seated pose.
 - [ ] Forward or turn input while seated or sitting down makes the cat stand before movement resumes, without snapping between poses.
 - [ ] `W` and `ArrowUp` move the cat forward; `A`/`ArrowLeft` and `D`/`ArrowRight` turn the cat.
 - [ ] `S` and `ArrowDown` are handled consistently with the current forward-only movement model and do not scroll the page while interacting with the scene.
