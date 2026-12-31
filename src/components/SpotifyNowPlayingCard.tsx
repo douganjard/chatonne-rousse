@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Radio } from 'lucide-react';
+import { ArrowRight, Radio } from 'lucide-react';
 import type { SpotifyRequestState } from '../spotify/useSpotifyNowPlaying';
 
 type SpotifyNowPlayingCardProps = SpotifyRequestState & {
@@ -42,7 +42,7 @@ export function SpotifyNowPlayingCard({
           <img src="/images/spotify-logo-white.svg" alt="Spotify" />
         </span>
       </span>
-      {item && <ArrowUpRight className="popup-arrow" size={22} aria-hidden="true" />}
+      {item && interactive && <ArrowRight className="popup-arrow" size={22} aria-hidden="true" />}
     </>
   );
   const classes = `spotify-card ${className}`.trim();

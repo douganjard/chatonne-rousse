@@ -280,13 +280,11 @@ a {
 }
 
 .nav-overlay {
-  position: relative;
+  position: fixed;
+  inset: 0;
   z-index: 10;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: calc(var(--header-height) + 1rem) 1rem 1rem;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   pointer-events: none;
 }
 
@@ -348,46 +346,111 @@ a {
 }
 
 .discovery-popup {
-  position: relative;
-  width: min(560px, calc(100vw - 2rem));
-  min-height: 142px;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 1rem;
+  container-type: inline-size;
+  position: absolute;
+  width: min(560px, calc(100vw - 24px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(10, 22, 25, 0.24);
+  background: rgba(10, 22, 25, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 24px 64px rgba(5, 14, 16, 0.24);
-  padding: 1.35rem 1.5rem;
   color: #fffaf0;
   text-decoration: none;
-  backdrop-filter: blur(28px) saturate(1.18);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
   opacity: 0;
-  filter: blur(4px);
-  transform: translateY(16px) scale(0.97);
+  transform: translateY(6px);
   pointer-events: none;
   transition:
-    opacity 320ms ease,
-    filter 320ms ease,
-    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 160ms ease,
+    transform 160ms ease,
     border-color 180ms ease,
     background 180ms ease;
 }
 
 .discovery-popup.is-visible {
   opacity: 1;
-  filter: blur(0);
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
   pointer-events: auto;
 }
 
-.discovery-popup:hover,
-.discovery-popup:focus-visible {
+.discovery-popup:focus-within {
   border-color: rgba(255, 255, 255, 0.5);
-  background: rgba(10, 22, 25, 0.32);
-  outline: none;
+}
+
+.popup-content {
+  min-height: 128px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.4rem 3.6rem 1.2rem 1.1rem;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.popup-content:focus-visible,
+.popup-close:focus-visible {
+  outline: 2px solid #b9eee2;
+  outline-offset: -4px;
+}
+
+.discovery-popup.is-compact .popup-content {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 56px;
+  padding: 8px 3.6rem 8px 0.8rem;
+}
+.discovery-popup.is-compact .popup-icon,
+.discovery-popup.is-compact .popup-description,
+.discovery-popup.is-compact .spotify-artwork-shell,
+.discovery-popup.is-compact .spotify-copy > :not(.spotify-title):not(.spotify-empty) { display: none; }
+.discovery-popup.is-compact .popup-label,
+.discovery-popup.is-compact .spotify-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popup-dismiss-row {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 1;
+}
+
+.popup-close {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.popup-close:hover { background: rgba(255, 255, 255, 0.12); }
+
+@supports not (backdrop-filter: blur(1px)) {
+  .discovery-popup { background: rgba(10, 22, 25, 0.85); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .discovery-popup {
+    background: rgba(10, 22, 25, 0.92);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .popup-icon {
@@ -397,16 +460,18 @@ a {
 .popup-copy {
   display: grid;
   gap: 0.38rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .popup-label {
-  font-size: clamp(1.15rem, 2.5vw, 1.45rem);
+  font-size: 1.125rem;
   font-weight: 800;
   line-height: 1.15;
 }
 
 .popup-description {
-  color: rgba(255, 250, 240, 0.72);
+  color: rgba(255, 250, 240, 0.92);
   font-size: 0.92rem;
   line-height: 1.45;
 }
@@ -417,7 +482,7 @@ a {
 }
 
 .discovery-popup:hover .popup-arrow,
-.discovery-popup:focus-visible .popup-arrow {
+.popup-content:focus-visible .popup-arrow {
   transform: translateX(4px);
 }
 
@@ -429,7 +494,12 @@ a {
 .spotify-popup {
   grid-template-columns: 112px minmax(0, 1fr) auto;
   min-height: 164px;
-  background: rgba(25, 20, 20, 0.32);
+}
+
+@container (max-width: 380px) {
+  .popup-content { gap: 0.6rem; padding-left: 0.8rem; }
+  .spotify-popup { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .spotify-popup .spotify-artwork-shell { width: 56px; height: 56px; }
 }
 
 .spotify-artwork-shell {
@@ -642,21 +712,18 @@ a {
     padding: 0 0.75rem;
   }
 
-  .nav-overlay {
-    justify-content: center;
-  }
-
   .spotify-popup {
-    grid-template-columns: 84px minmax(0, 1fr) auto;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
     min-height: 126px;
     gap: 0.8rem;
-    padding: 1rem;
+    padding: 1rem 3.2rem 1rem 0.8rem;
   }
 
   .spotify-popup .spotify-artwork-shell {
-    width: 84px;
-    height: 84px;
+    width: 64px;
+    height: 64px;
   }
+
 }
 
 @media (pointer: coarse) {

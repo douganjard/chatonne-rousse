@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
+  // Concurrent WebGL scenes compete for the runner's software-rendering resources.
+  workers: process.env.CI ? 1 : undefined,
   timeout: 60_000,
   expect: {
     timeout: 10_000,

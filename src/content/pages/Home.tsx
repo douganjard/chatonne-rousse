@@ -10,6 +10,7 @@ import {
   type CatCoat,
 } from '../../scene/catCoat';
 import { createMovementInput } from '../../scene/movementInput';
+import type { ScreenRect } from '../../scene/popupPlacement';
 
 const DiscoveryScene = lazy(() =>
   import('../../scene/DiscoveryScene').then((module) => ({ default: module.DiscoveryScene })),
@@ -44,6 +45,7 @@ function Room() {
     setPhase(current => current === 'ready' ? current : 'revealing');
   }, []);
   const mobileInput = useRef(createMovementInput());
+  const catScreenBounds = useRef<ScreenRect | null>(null);
 
   const toggleCatCoat = useCallback(() => {
     setCatCoat((current) => {
@@ -72,6 +74,7 @@ function Room() {
         <DiscoveryScene
           activeId={activeId}
           catCoat={catCoat}
+          catScreenBounds={catScreenBounds}
           mobileInput={mobileInput}
           nodes={navNodes}
           onCatCoatToggle={toggleCatCoat}
@@ -93,7 +96,7 @@ function Room() {
         </div>
       )}
       {ready && <MobileControls inputRef={mobileInput} />}
-      {ready && <NavOverlay activeId={activeId} nodes={navNodes} />}
+      {ready && <NavOverlay activeId={activeId} nodes={navNodes} catScreenBounds={catScreenBounds} />}
     </>
   );
 }

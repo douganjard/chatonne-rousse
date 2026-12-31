@@ -52,14 +52,18 @@ Use this checklist before accepting changes to the interactive room scene. It is
 - [ ] Goodreads occupies the lower bay immediately right of the shelf centerline, links to Doug's Goodreads profile, and does not appear in the hamburger menu.
 - [ ] Each destination object can be reached by walking the cat within popup range without crossing blocked furniture.
 - [ ] The popup appears only when the cat is close to the intended destination object and clears when the cat walks away.
+- [ ] Previews avoid the cat, header, and joystick in portrait and landscape; constrained previews scroll with the close button remaining reachable.
+- [ ] The close button and Escape dismiss the preview until the cat leaves that object's proximity; another approach can open it again.
+- [ ] Opening a preview does not steal focus or stop movement; closing a focused preview returns focus to the scene.
 - [ ] The popup content matches the active destination object, destination label, tagline, accent, and link target.
-- [ ] The "Open" link remains clickable with pointer input and does not block movement keys when no popup is active.
+- [ ] The preview card opens the destination with a horizontal right-arrow cue; the separate close button only dismisses it. Link and close targets are at least 44px tall.
+- [ ] When a full preview cannot fit clear of the cat and joystick, a compact card keeps the destination title, right arrow, and close control visible.
 - [ ] Destination active states remain visually noticeable without causing large scale jumps or overlapping nearby objects.
 
 ## Controls And Accessibility
 
 - [ ] The cat starts seated, rises naturally after the initial scene load, and does not translate or turn until fully standing.
-- [ ] After 5 seconds without forward or turn input, the cat transitions into a seated pose.
+- [ ] After 2 seconds without forward or turn input, the cat transitions into a seated pose.
 - [ ] Forward or turn input while seated or sitting down makes the cat stand before movement resumes, without snapping between poses.
 - [ ] `W` and `ArrowUp` move the cat forward; `A`/`ArrowLeft` and `D`/`ArrowRight` turn the cat.
 - [ ] `S` and `ArrowDown` are handled consistently with the current forward-only movement model and do not scroll the page while interacting with the scene.

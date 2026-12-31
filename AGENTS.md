@@ -80,6 +80,14 @@ PATH=/Users/danjard/.cache/codex-runtimes/codex-primary-runtime/dependencies/nod
 - `dev:codex` uses port `5173` with `--strictPort`; if that port is already running, use the existing localhost URL or intentionally start another Vite server on a different port.
 - Visual QA matters for this repo. Check the home scene on desktop and mobile widths, and verify the reduced-motion fallback when touching scene entry/loading behavior.
 
+## Preview Delivery
+
+- After each completed functional change, including UI tweaks, validate it and update both a localhost dev preview and the existing Codex Site unless the user explicitly requests otherwise.
+- Codex Site: `Chatonne Rousse`, project ID `appgprj_6b344898a6a08191af8f87d49bb8add5`, URL `https://chatonne-rousse-danjard.douganjard.chatgpt.site`.
+- Preserve the Site's current audience. Use the Sites publishing workflow and an isolated Site checkout; retain its hosting configuration. Do not replace the GitHub remote or publish a different Site.
+- Reuse a suitable localhost server, or start an isolated port when another task owns the existing server. Leave a working local preview available for validation and report both URLs after publication succeeds.
+- Publishing previews does not authorize committing or pushing the GitHub repository; do that only when requested.
+
 ## Validation Expectations
 
 - Run `pnpm run check` before handing off when code changes are made.
